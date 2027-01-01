@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  release-and-asan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Release
+        run: cmake -S . -B build-rel -DCMAKE_BUILD_TYPE=Release
+      - name: Build and run ctest
+        run: |
+          cmake --build build-rel -j
+          ctest --test-dir build-rel --output-on-failure
+      - name: Build and run ASan targets
+        run: |
+          cmake --build build-rel -j --target fuzz_asan replay_asan
+          ./build-rel/fuzz_asan
+          ./build-rel/replay gen /tmp/cap.bin
+          ./build-rel/replay_asan run /tmp/cap.bin
+
+  tsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure TSan build
+        run: cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build and run TSan targets
+        run: |
+          cmake --build build-tsan -j --target test_spsc_tsan replay_tsan
+          ./build-tsan/replay gen /tmp/cap_tsan.bin
+          ./build-tsan/test_spsc_tsan
+          ./build-tsan/replay_tsan run /tmp/cap_tsan.bin
